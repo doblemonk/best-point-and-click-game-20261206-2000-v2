@@ -1,62 +1,64 @@
-// Screenshot autopilot: ?shot=start|cover|play|end&seed=N stages the game
-// into a fixed state and raises window.__shotReady once it is painted.
-// These are real renders of the game's own code, staged the way a player
-// would reach them.
-import { LINES } from './lines.js';
-import { pocketAdd, say } from './state.js';
+// Mira and the Lantern of Tides — staged scenes for the screenshots.
+// scenes.js reads ?shot=cover|start|play|end (plus ?seed=) off the URL
+// and poses a fresh game so one frozen frame tells that moment of the
+// story. Nothing here plays: the clock is stopped, the dialogue never
+// fades, and boot.js only has to paint once and raise __shotReady.
+import { LINES, catLine } from './lines.js';
+import { newGame, showLine, startFresh } from './state.js';
 
-export function stageShot(game, params) {
-  const shot = params.get('shot');
-  if (!shot) return false;
-  const now = game.clockMs;
-  if (shot === 'start') {
-    game.screen = 'title';
-  } else if (shot === 'cover') {
-    // The fullest frame: both things in the pocket, Sable talking, Mira
-    // standing at the lamp, every spot outlined.
-    game.screen = 'play';
-    game.done.rugLifted = true;
-    game.done.keyTaken = true;
-    game.done.oilTaken = true;
-    pocketAdd(game, 'key');
-    pocketAdd(game, 'oil');
-    game.mira.x = 478;
-    game.mira.facing = 1;
-    game.begunAtMs = 0;
-    game.clicks = 3;
-    // Hover the lamp so the cover shows its ring and name label too.
-    game.hovered = 'lamp';
-    game.mouse = { x: 480, y: 300 };
-    say(game, LINES.catHasOil.speaker, LINES.catHasOil.text, now);
-  } else if (shot === 'play') {
-    // Mid-puzzle: the key is found and the cat points at the shelf.
-    game.screen = 'play';
-    game.done.rugLifted = true;
-    game.done.keyTaken = true;
-    pocketAdd(game, 'key');
-    game.mira.x = 300;
-    game.mira.facing = 1;
-    game.begunAtMs = 0;
-    game.clicks = 2;
-    say(game, LINES.catHasKey.speaker, LINES.catHasKey.text, now);
-  } else if (shot === 'end') {
-    // The win: the lamp is lit, the beam is out, the ship turns away.
-    game.screen = 'win';
-    game.done.rugLifted = true;
-    game.done.keyTaken = true;
-    game.done.oilTaken = true;
-    game.done.lampLit = true;
-    pocketAdd(game, 'key');
-    pocketAdd(game, 'oil');
-    game.mira.x = 478;
-    game.mira.facing = 1;
-    game.begunAtMs = 0;
-    game.wonAtMs = 74000;
-    game.clockMs = 74000;
-    game.clicks = 4;
-    say(game, LINES.win.speaker, LINES.win.text, now);
-  } else {
-    return false;
+export const SHOT_NAMES = ['cover', 'start', 'play', 'end'];
+
+// What the page asked for, or null for a normal live game.
+export function shotFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const name = params.get('shot');
+  if (!SHOT_NAMES.includes(name)) return null;
+  const seed = Number(params.get('seed'));
+  return { name, seed: Number.isFinite(seed) ? seed : 7 };
+}
+
+// Pose one frozen frame of the named moment. The clock sits at 1200 ms
+// so rain, flame and beam render the same on every run.
+export function stageShot(name, seed = 7) {
+  const game = newGame(seed);
+  game.frozen = true;
+  game.clock = 1200;
+
+  if (name === 'cover') {
+    return game; // the title screen, untouched
   }
-  return true;
+
+  startFresh(game);
+  game.talk.until = Infinity;
+
+  if (name === 'start') {
+    return game; // a fresh run, the intro line on screen
+  }
+
+  if (name === 'play') {
+    // Mid-game: rug lifted, key pocketed, Mira asking the cat.
+    game.done.rugLifted = true;
+    game.done.keyTaken = true;
+    game.pocket = ['key'];
+    game.mira.x = 845;
+    game.mira.goal = null;
+    showLine(game, catLine(game));
+    game.talk.until = Infinity;
+    return game;
+  }
+
+  // 'end': everything done, the lamp lit, the win panel up.
+  game.done.rugLifted = true;
+  game.done.keyTaken = true;
+  game.done.oilTaken = true;
+  game.done.lampLit = true;
+  game.pocket = ['key', 'oil'];
+  game.mira.x = 478;
+  game.mode = 'won';
+  game.startedAt = 0;
+  game.wonAt = 72000;
+  game.clicks = 6;
+  showLine(game, LINES.win);
+  game.talk.until = Infinity;
+  return game;
 }

@@ -1,77 +1,56 @@
-// Boot and loop: size the canvas, run the clock, paint every frame.
-// A ?shot= query stages a fixed scene for screenshots; otherwise the game
-// opens on its title screen.
-import { STAGE, PACE } from './settings.js';
-import { newGame, stepWalk, fadeLine } from './state.js';
-import { paint } from './paint.js';
-import { onClick, onMove, onKey } from './controls.js';
-import { stageShot } from './scenes.js';
-import { makeRain } from './seed.js';
+// Mira and the Lantern of Tides — the front door.
+// boot.js wires the page together: canvas, state, input, and the frame
+// loop. It owns no game rules and no drawing; it only keeps time, asks
+// state.js to advance it, asks paint.js to draw it, and keeps the
+// screen-reader status line in step with the game.
+import { STAGE } from './settings.js';
+import { fmtTime, newGame, runTimeMs, tick } from './state.js';
+import { drawGame } from './paint.js';
+import { wireInput } from './controls.js';
+import { shotFromUrl, stageShot } from './scenes.js';
 
 const canvas = document.getElementById('game');
-const status = document.getElementById('status');
+const statusEl = document.getElementById('status');
 const ctx = canvas.getContext('2d');
+canvas.width = STAGE.width;
+canvas.height = STAGE.height;
 
-const params = new URLSearchParams(location.search);
-const seed = Number(params.get('seed') || '7');
-const rain = makeRain(seed, PACE.rainCount, 600, 390);
+// A ?shot= page is a staged still: pose it, paint once, raise the flag
+// the screenshot runner waits on. Anything else is a live game.
+const shot = shotFromUrl();
+const game = shot ? stageShot(shot.name, shot.seed) : newGame(7);
+wireInput(canvas, game);
 
-const game = newGame();
-const staged = stageShot(game, params);
-
-function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = STAGE.width * dpr;
-  canvas.height = STAGE.height * dpr;
-  canvas.style.width = '100vw';
-  canvas.style.height = '100vh';
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
-function toScene(e) {
-  const r = canvas.getBoundingClientRect();
-  return {
-    x: ((e.clientX - r.left) / r.width) * STAGE.width,
-    y: ((e.clientY - r.top) / r.height) * STAGE.height,
-  };
-}
-
-function describe(game) {
-  if (game.screen === 'title') return 'Mira and the Lantern of Tides. Title screen. Click or press Enter to begin.';
-  if (game.screen === 'win') return 'The light is lit. The ship is safe. Press R to play again.';
-  const held = game.pocket.length ? game.pocket.join(' and ') : 'nothing';
-  return `Playing. Mira carries ${held}. ${game.line ? game.line.speaker + ' says: ' + game.line.text : 'Click a glowing outline.'}`;
+// The status line, in plain words: what screen this is, and the line
+// on the dialogue bar while playing. The play-test reads this element.
+function statusText(g) {
+  if (g.mode === 'title') {
+    return 'Mira and the Lantern of Tides — press Enter or click to begin.';
+  }
+  if (g.mode === 'won') {
+    return (
+      `The light is lit! Finished in ${fmtTime(runTimeMs(g))} ` +
+      `with ${g.clicks} clicks. Press R to play again.`
+    );
+  }
+  const line = g.talk ? `${g.talk.speaker}: ${g.talk.text}` : 'Click a glowing spot to explore the lighthouse.';
+  return `Playing. ${line}`;
 }
 
 let last = performance.now();
-let shotPainted = false;
+let painted = false;
+
 function frame(now) {
-  const dt = Math.min(now - last, 100);
+  const dt = Math.min(100, now - last);
   last = now;
-  game.clockMs += dt;
-  stepWalk(game, dt);
-  fadeLine(game, game.clockMs);
-  paint(ctx, game, rain);
-  canvas.style.cursor = game.hovered ? 'pointer' : 'default';
-  status.textContent = describe(game);
-  if (staged && !shotPainted) {
-    shotPainted = true;
+  tick(game, dt);
+  drawGame(ctx, game);
+  statusEl.textContent = statusText(game);
+  if (shot && !painted) {
+    painted = true;
     window.__shotReady = true;
   }
   requestAnimationFrame(frame);
 }
 
-resize();
-window.addEventListener('resize', resize);
-canvas.addEventListener('click', (e) => {
-  const p = toScene(e);
-  onClick(game, p.x, p.y, game.clockMs);
-});
-canvas.addEventListener('mousemove', (e) => {
-  const p = toScene(e);
-  onMove(game, p.x, p.y);
-});
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' || e.key === ' ' || e.key === 'r' || e.key === 'R') onKey(game, e.key, game.clockMs);
-});
 requestAnimationFrame(frame);
