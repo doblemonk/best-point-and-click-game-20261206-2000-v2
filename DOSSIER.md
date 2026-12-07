@@ -62,9 +62,9 @@ line at a time, spoken by Mira or Sable.
 
 ## Verification
 
-Verified 2026-12-07 ~03:20 WIB by a headless-Chrome play-test
+Verified 2026-12-07 ~07:37 WIB by a headless-Chrome play-test
 (`shoot.mjs`, real mouse clicks and keyboard presses) and a double run of
-`main.ts`. All points passed:
+`main.ts` after the from-scratch rewrite of the five game modules. All points passed:
 
 1. Remote HEAD matches the local commit after push — see the commit sha in
    the build report (`git ls-remote` vs `git rev-parse HEAD`).
@@ -75,17 +75,17 @@ Verified 2026-12-07 ~03:20 WIB by a headless-Chrome play-test
    sha256 `dc67187521b24025ff952f8c231485a6eb92d6d71d29edd2a08154ffb4376129`
    on both files.
 4. `main.ts` run twice produces byte-identical `dossier.json` —
-   sha256 `4ef7de32db9a0be952b6c604daf12607064bbcce4b46f5e88998566bc95ecf9d`
-   both runs (310,840 bytes, schema `makefun/dossier/v1`).
+   sha256 `55646e5de4a68fd97b72f3999d0806930d7a11cf0d9849b2beda876c0828f962`
+   both runs (268,819 bytes, schema `makefun/dossier/v1`).
 5. Headless-Chrome play-test: Enter begins the game; rug click lifts the
    rug and reveals the key; rug click again takes the key; cat click shows
    Sable remembering the key; oil click takes the oil can; lamp click wins
    the game; R restarts into a fresh play screen. 0 console errors;
    10 requests, all local (`http://localhost:8903` or `data:`), none
    external.
-6. Four screenshots, all 1280×720 JPEG: `1-cover.jpg` 54,865 bytes,
-   `2-start.jpg` 47,512 bytes, `3-play.jpg` 55,965 bytes,
-   `4-win.jpg` 46,066 bytes — each under the 256 KiB cap.
+6. Four screenshots, all 1280×720 JPEG: `1-cover.jpg` 38,640 bytes,
+   `2-start.jpg` 45,221 bytes, `3-play.jpg` 42,772 bytes,
+   `4-win.jpg` 43,014 bytes — each under the 256 KiB cap.
 7. Repo holds every required file: `LICENSE` (MIT), `.makefun/owner.json`
    (wallet `6spZEkWXpGAMyVwosCYN5SP7J7bjYeD3SuZ6vEgkcnbz`), `README.md`
    (3 make.fun badges + `?ref=mc0tmh8p`), `main.ts`, `serve.ts`,
